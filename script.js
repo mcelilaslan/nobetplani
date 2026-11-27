@@ -357,6 +357,7 @@ let persons = [];
         
             const groupingSwitch = document.getElementById('groupingSwitch');
             groupingSwitch.style.display = 'none';
+            document.getElementById('separateSwitch').style.display = 'none';
 
             M.Tooltip.init(document.querySelectorAll('.tooltipped'));
         });
@@ -371,6 +372,7 @@ let persons = [];
                 document.getElementById('groupingCheckbox').checked = false;
             }
             customDailyCapacities = {};
+            renderSeparatePanel();
         });
 
         // ---- GÜNLERE ÖZEL KAPASİTE FONKSİYONLARI ----
@@ -644,6 +646,9 @@ let persons = [];
         function deletePerson(index) {
             const name = persons[index].name;
             persons.splice(index, 1);
+            persons.forEach(p => {
+                if (Array.isArray(p.separateFrom)) p.separateFrom = p.separateFrom.filter(n => n !== name);
+            });
             renderTable();
             M.toast({html: t('{0} silindi!', escapeHtml(name)), classes: 'teal'});
             savePersonsToLocalStorage(); // KAYDET
@@ -754,6 +759,7 @@ let persons = [];
         }
 
        function renderTable() {
+            renderSeparatePanel();
             const tableContainer = document.getElementById('personnelTableContainer');
             const noPersonnelMessage = document.getElementById('noPersonnelMessage');
             const groupingSwitch = document.getElementById('groupingSwitch');
@@ -822,6 +828,102 @@ let persons = [];
 
         function toggleGrouping() {
             renderTable();
+        }
+
+        let currentSeparatePairs = [];
+
+        function getSeparatePairs() {
+            const names = new Set(persons.map(p => p.name));
+            const seen = new Set();
+            const pairs = [];
+            persons.forEach(p => {
+                (p.separateFrom || []).forEach(other => {
+                    if (other === p.name || !names.has(other)) return;
+                    const key = [p.name, other].sort().join('|');
+                    if (seen.has(key)) return;
+                    seen.add(key);
+                    pairs.push([p.name, other]);
+                });
+            });
+            return pairs;
+        }
+
+        function toggleSeparate() {
+            const checked = document.getElementById('separateCheckbox').checked;
+            document.getElementById('separateCheckbox').dataset.userSet = '1';
+            document.getElementById('separatePanel').style.display = checked ? 'block' : 'none';
+        }
+
+        function renderSeparatePanel() {
+            const checkbox = document.getElementById('separateCheckbox');
+            const panel = document.getElementById('separatePanel');
+            const selA = document.getElementById('separateSelectA');
+            const selB = document.getElementById('separateSelectB');
+            const list = document.getElementById('separatePairList');
+            if (!checkbox || !panel || !selA || !selB || !list) return;
+
+            const dutyPerDay = parseInt(document.getElementById('dutyPerDay').value.trim()) || 0;
+            const switchEl = document.getElementById('separateSwitch');
+            if (switchEl) switchEl.style.display = dutyPerDay >= 2 ? 'block' : 'none';
+
+            const pairs = getSeparatePairs();
+            currentSeparatePairs = pairs;
+            if (pairs.length > 0 && checkbox.dataset.userSet !== '1') checkbox.checked = true;
+            panel.style.display = checkbox.checked ? 'block' : 'none';
+
+            const options = persons.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('');
+            const prevA = selA.value;
+            const prevB = selB.value;
+            selA.innerHTML = options;
+            selB.innerHTML = options;
+            if (prevA) selA.value = prevA;
+            if (prevB) selB.value = prevB;
+
+            list.innerHTML = pairs.length === 0
+                ? `<span class="grey-text">${t('Henüz ayrı tutulacak çift eklenmedi')}</span>`
+                : pairs.map(([a, b], i) =>
+                    `<span class="chip">${escapeHtml(a)} ↔ ${escapeHtml(b)} <a href="#!" onclick="removeSeparatePair(${i}); return false;"><i class="material-icons tiny" style="font-size:16px;vertical-align:middle;">close</i></a></span>`
+                  ).join('');
+        }
+
+        function addSeparatePair() {
+            const a = document.getElementById('separateSelectA').value;
+            const b = document.getElementById('separateSelectB').value;
+            if (!a || !b || a === b) {
+                M.toast({html: t('Lütfen iki farklı kişi seçin'), classes: 'orange'});
+                return;
+            }
+            const pa = persons.find(p => p.name === a);
+            const pb = persons.find(p => p.name === b);
+            if (!pa || !pb) return;
+            pa.separateFrom = pa.separateFrom || [];
+            pb.separateFrom = pb.separateFrom || [];
+            if (!pa.separateFrom.includes(b)) pa.separateFrom.push(b);
+            if (!pb.separateFrom.includes(a)) pb.separateFrom.push(a);
+            renderTable();
+            savePersonsToLocalStorage();
+            M.toast({html: t('{0} ↔ {1} ayrı tutulacak', escapeHtml(a), escapeHtml(b)), classes: 'teal'});
+        }
+
+        function removeSeparatePair(i) {
+            const pair = currentSeparatePairs[i];
+            if (!pair) return;
+            persons.forEach(p => {
+                if (p.name === pair[0]) p.separateFrom = (p.separateFrom || []).filter(n => n !== pair[1]);
+                if (p.name === pair[1]) p.separateFrom = (p.separateFrom || []).filter(n => n !== pair[0]);
+            });
+            renderTable();
+            savePersonsToLocalStorage();
+        }
+
+        function remapPerson(p, mapping) {
+            const hasOwn = k => Object.prototype.hasOwnProperty.call(mapping, k);
+            const newName = hasOwn(p.name) ? mapping[p.name] : p.name;
+            const newSep = Array.isArray(p.separateFrom)
+                ? p.separateFrom.map(n => hasOwn(n) ? mapping[n] : n)
+                : p.separateFrom;
+            if (newName === p.name && JSON.stringify(newSep) === JSON.stringify(p.separateFrom)) return p;
+            return Object.assign({}, p, { name: newName }, newSep !== undefined ? { separateFrom: newSep } : {});
         }
 
         function toggleWeekdaySplit() {
@@ -1916,6 +2018,7 @@ let persons = [];
                weekendDays: dates.map(d => d.isWeekend ? d.index : null).filter(d => d !== null),
                fridayDays: dates.map(d => d.isFriday ? d.index : null).filter(d => d !== null),
                thursdayDays: dates.map(d => d.isThursday ? d.index : null).filter(d => d !== null),
+               separatePairs: document.getElementById('separateCheckbox').checked ? getSeparatePairs() : [],
                unavailableCells: unavailableCells || {},
                preAssignedDays: preAssignedDays,
                maxConsecutiveDuties: 1,
@@ -3801,8 +3904,7 @@ async function commitRenamePlan(state) {
             const snap = await userRef.get();
             if (snap.exists && snap.data().personnelList) {
                 const cloudList = JSON.parse(snap.data().personnelList);
-                const renamed = cloudList.map(p => (p && Object.prototype.hasOwnProperty.call(mapping, p.name))
-                    ? Object.assign({}, p, { name: mapping[p.name] }) : p);
+                const renamed = cloudList.map(p => (p ? remapPerson(p, mapping) : p));
                 const before = duplicateNames(cloudList);
                 const clash = Array.from(duplicateNames(renamed)).some(n => !before.has(n));
                 if (!clash) {
@@ -3827,8 +3929,7 @@ async function commitRenamePlan(state) {
 
         let mainNote = '';
         if (alsoMain && persons.length > 0) {
-            const renamed = persons.map(p => Object.prototype.hasOwnProperty.call(mapping, p.name)
-                ? Object.assign({}, p, { name: mapping[p.name] }) : p);
+            const renamed = persons.map(p => remapPerson(p, mapping));
             const before = duplicateNames(persons);
             const clash = Array.from(duplicateNames(renamed)).some(n => !before.has(n));
             if (clash) {

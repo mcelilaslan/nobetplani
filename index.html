@@ -164,6 +164,7 @@
                         </div>
                         <ul style="margin-top: 0; margin-bottom: 20px;">
                             <li>Birlikte nöbet tutmak isteyen/ tutması gereken personeller varsa aynı gruba ekleyerek aynı güne nöbetçi atanmalarını sağlayabilirsiniz.</li>
+                            <li>Aynı gün nöbet tutmaması gereken iki kişi varsa "Ayrı tutulması gerekenler var mı?" kutusunu işaretleyip iki ismi seçerek "Ekle" tuşuna basınız. Çift listede görünür, ✕ ile kaldırabilirsiniz.</li>
                             <li>Kişilere ayrı ayrı hafta içi / hafta sonu nöbet sayıları belirleyebilirsiniz.</li>
                             <li>İki nöbet arası en az boşluk toplu veya kişiye özel olabilir.</li>
                             <li><a class="btn-floating tiny waves-effect waves-light grey"><i class="material-icons">more_vert</i></a> tuşu ile oluşturduğunuz personel listesini indirebilir, sonraki kullanımlarda yükleyerek süreci hızlandırabilirsiniz.</li>
@@ -281,6 +282,21 @@
                                 <input id="groupingCheckbox" type="checkbox" onchange="toggleGrouping()" />
                                 <span>Birlikte nöbet tutması gerekenler var mı?</span>
                             </label>
+                        </div>
+                        <div id="separateSwitch" class="grouping-container" style="margin-bottom: 15px;">
+                            <label class="grouping-label tooltipped" data-position="top" data-tooltip="Aynı gün nöbet tutmaması gereken kişi çiftlerini ekleyin">
+                                <input id="separateCheckbox" type="checkbox" onchange="toggleSeparate()" />
+                                <span>Ayrı tutulması gerekenler var mı?</span>
+                            </label>
+                            <div id="separatePanel" style="display: none; margin-top: 10px;">
+                                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                    <select id="separateSelectA" style="display: block; height: 30px; min-width: 140px;"></select>
+                                    <span>↔</span>
+                                    <select id="separateSelectB" style="display: block; height: 30px; min-width: 140px;"></select>
+                                    <button class="btn-small waves-effect waves-light" onclick="addSeparatePair()">Ekle</button>
+                                </div>
+                                <div id="separatePairList" style="margin-top: 8px;"></div>
+                            </div>
                         </div>
                         <!-- No Personel Mesajı -->
                         <div id="noPersonnelMessage" class="no-personnel-message" style="display: block;">
